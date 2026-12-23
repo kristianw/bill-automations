@@ -47,8 +47,9 @@ export class GoogleAuthService implements OnModuleInit {
     return Boolean(this.credentials.refresh_token);
   }
 
-  generateAuthUrl(): string {
+  generateAuthUrl(state: string): string {
     const params = new URLSearchParams({
+      state,
       client_id: this.config.get<string>('GOOGLE_CLIENT_ID')!,
       redirect_uri: this.config.get<string>('GOOGLE_REDIRECT_URI')!,
       response_type: 'code',

@@ -9,5 +9,7 @@ services:
       - /app/node_modules
     env_file:
       - .env
+    environment:
+      HOST: 0.0.0.0
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"

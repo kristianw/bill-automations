@@ -39,13 +39,14 @@ A Bun + NestJS service. `src/app.ts` bootstraps `AppModule` via `NestFactory` (n
   - `GET /auth/google` redirects to Google's consent screen.
   - `GET /auth/google/callback` exchanges the auth code for tokens.
   - Tokens are persisted to `data/token.json` (gitignored) so the service doesn't need re-consent after a restart; `GoogleAuthService.onModuleInit` loads them back in on boot.
+  - `/auth/google` sets an `oauth_state` cookie that the callback must match (login-CSRF protection); it's left in place after success so a duplicate request still passes.
   - The callback code is deliberately defensive about duplicate/racing requests: Google's redirect can be hit twice by the browser, and auth codes are single-use, so `handledCodes` and an `invalid_grant`-if-already-authorized check exist to make the duplicate a no-op instead of a hard failure. Preserve this behavior if you touch `handleCallback`.
   - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` are read via `@nestjs/config`'s `ConfigService` — copy `.env.example` to `.env` (`docker-compose.yml` loads it via `env_file`).
 
 ### Current state / known gaps
 
 - The Gmail listener works end to end once authorized: `EmailPollerService` polls every 30s via Gmail's history API (INBOX only), persists `historyId` to `data/history-id.json`, and logs sender/subject/PDF attachment names per new message. First run baselines from "now" and does not backfill existing mail.
-- `EmailPollerService.handleMessage` runs `validateEmail` then, for bills, `parseEmail`. Extraction/action failures flag the email `needs-reprocessing` in `data/bill-runs.json` instead of throwing, so the historyId still advances. There are no calendar or Paperless-NGX handlers yet — only the `log` reference action. The reprocess endpoints are unauthenticated, like the rest of the app.
+- `EmailPollerService.handleMessage` runs `validateEmail` then, for bills, `parseEmail`. Extraction/action failures flag the email `needs-reprocessing` in `data/bill-runs.json` instead of throwing, so the historyId still advances. There are no calendar or Paperless-NGX handlers yet — only the `log` reference action. All routes go through the global `ApiTokenGuard` (`src/security/`): with `API_TOKEN` set they need `Authorization: Bearer <token>` (or `?token=`); without it only loopback requests are allowed. `/auth/google/callback` is exempt and instead checks the OAuth `state` cookie. The app binds `127.0.0.1` unless `HOST` is set (Docker sets `0.0.0.0` and publishes on host loopback).
 - On `invalid_grant` the auth service clears the stored token and throws `GoogleReauthRequiredError`; there is no user-facing notification yet (Linear KRI-21).
 - The OAuth consent screen must be set to "In production" or refresh tokens expire after 7 days (Linear KRI-22).
 - `src/test/` is an unused Nest/jest scaffold, excluded from `tsc`; `bun test` only runs `*.spec.ts` files.
